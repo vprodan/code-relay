@@ -24,27 +24,27 @@ You need:
 - Access to the Haiku, Sonnet and Opus models, or [other models that you choose](docs/configuration.md#models).
 - Git, for `/relay:review` and for external agents. It is recommended for everything else.
 
-**Try it in one session.** Give the path of this folder, or of the zip file:
+**Install it from GitHub.** Run these commands in a terminal:
 
 ```bash
-claude --plugin-dir /path/to/code-relay/relay
-claude --plugin-dir /path/to/relay-0.2.0.zip
-```
-
-**Install it.** The folder that contains `relay/` is a local marketplace:
-
-```bash
-claude plugin marketplace add /path/to/code-relay
+claude plugin marketplace add vprodan/code-relay
 claude plugin install relay@code-relay
 ```
 
-Then run `/relay:doctor`. It checks the versions, permissions, configuration and agents, and starts no agent.
+Then start a new Claude Code session and run `/relay:doctor`. It checks the versions, permissions, configuration and agents, and starts no agent.
 
 | Task | Command |
 | --- | --- |
-| Update after you change or pull the folder | `claude plugin update relay@code-relay`, then restart Claude Code |
+| Update | `claude plugin marketplace update code-relay` and `claude plugin update relay@code-relay`, then restart Claude Code |
 | Turn off | `claude plugin disable relay@code-relay` |
 | Remove | `claude plugin uninstall relay@code-relay` and `claude plugin marketplace remove code-relay` |
+
+**Try it in one session** without installing it:
+
+```bash
+git clone https://github.com/vprodan/code-relay.git
+claude --plugin-dir ./code-relay/relay
+```
 
 Relay writes nothing to your repository except the changes that you ask for. Its own state is in the plugin's data folder. `/relay:doctor` shows the path.
 

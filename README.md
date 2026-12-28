@@ -2,7 +2,14 @@
 
 This repository holds [Relay](relay/README.md), a Claude Code plugin that gives planning, searching, implementation and review to separate agents with suitable models.
 
-- To use the plugin, read [relay/README.md](relay/README.md).
+Install it from GitHub, then run `/relay:doctor` in a new Claude Code session:
+
+```bash
+claude plugin marketplace add vprodan/code-relay
+claude plugin install relay@code-relay
+```
+
+- To use the plugin, read [relay/README.md](relay/README.md). It lists the requirements, commands and settings.
 - To develop it, read [relay/docs/testing.md](relay/docs/testing.md).
 
 | Path | Content |

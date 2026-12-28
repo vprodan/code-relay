@@ -1,6 +1,6 @@
 # Testing and benchmark
 
-These commands run in the repository root, the folder that contains `relay/`.
+Clone [vprodan/code-relay](https://github.com/vprodan/code-relay) first. These commands run in the repository root, the folder that contains `relay/`.
 
 ## Develop locally
 

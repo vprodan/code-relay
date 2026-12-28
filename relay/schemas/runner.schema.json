@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status"],
+  "properties": {
+    "status": { "type": "string", "enum": ["done", "could_not_run"] },
+    "notes": { "type": "string", "description": "Only what stopped a command from running." },
+    "observed": { "type": "object", "description": "Filled in by the Relay host. Leave it out." }
+  }
+}

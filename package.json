@@ -1,0 +1,15 @@
+{
+  "name": "code-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Development workspace of the Relay plugin for Claude Code",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=20.10" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs --check && node --test \"tests/unit/*.test.mjs\" \"tests/integration/*.test.mjs\"",
+    "validate": "claude plugin validate relay --strict && claude plugin validate . --strict",
+    "package": "node scripts/package.mjs"
+  }
+}

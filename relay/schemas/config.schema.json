@@ -1,0 +1,165 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "models": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "economy": { "type": "string", "minLength": 2 },
+        "standard": { "type": "string", "minLength": 2 },
+        "premium": { "type": "string", "minLength": 2 },
+        "fallbacks": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "economy": { "type": "string", "minLength": 2 },
+            "standard": { "type": "string", "minLength": 2 },
+            "premium": { "type": "string", "minLength": 2 }
+          }
+        }
+      }
+    },
+    "agents": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "boss": { "$ref": "#/definitions/agent" },
+        "scout": { "$ref": "#/definitions/scout" },
+        "specialist": { "$ref": "#/definitions/agent" },
+        "reviewer": { "$ref": "#/definitions/agent" },
+        "runner": { "$ref": "#/definitions/agent" }
+      }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_parallel_agents": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "max_parallel_writers": { "type": "integer", "minimum": 1, "maximum": 1 },
+        "max_tasks": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "max_agent_invocations": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "max_retries": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "max_corrections": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "max_replans": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "max_context_rounds": { "type": "integer", "minimum": 0, "maximum": 5 }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "boss": { "$ref": "#/definitions/limits" },
+        "scout": { "$ref": "#/definitions/limits" },
+        "specialist": { "$ref": "#/definitions/limits" },
+        "reviewer": { "$ref": "#/definitions/limits" },
+        "runner": { "$ref": "#/definitions/limits" }
+      }
+    },
+    "budgets": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_total_tokens": { "type": "integer", "minimum": 1000 },
+        "max_estimated_cost_usd": { "type": "number", "minimum": 0.01 }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_tokens": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "boss": { "type": "integer", "minimum": 1000 },
+            "specialist": { "type": "integer", "minimum": 1000 },
+            "reviewer": { "type": "integer", "minimum": 1000 }
+          }
+        },
+        "strict_read_scope": { "type": "boolean" }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "commands": { "type": "array", "items": { "type": "string", "minLength": 2 } },
+        "auto_detect": { "type": "boolean" }
+      }
+    },
+    "optimization": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "review": { "type": "string", "enum": ["auto", "always", "never"] },
+        "result_caching": { "type": "boolean" },
+        "automatic_model_escalation": { "type": "boolean" },
+        "allow_premium_specialists": { "type": "boolean" }
+      }
+    },
+    "memory": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "project_memory": { "type": "boolean" },
+        "max_entries_per_run": { "type": "integer", "minimum": 0, "maximum": 50 }
+      }
+    },
+    "communication": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "checks": { "type": "boolean" } }
+    },
+    "security": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "secret_paths": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "protected_paths": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "knowledge": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text"],
+        "properties": {
+          "text": { "type": "string", "minLength": 3 },
+          "source": { "type": "string" }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tier": { "type": "string", "enum": ["economy", "standard", "premium"] },
+        "effort": { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"] }
+      }
+    },
+    "scout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tier": { "type": "string", "enum": ["economy", "standard", "premium"] },
+        "effort": { "type": "string", "enum": ["low", "medium", "high", "xhigh", "max"] },
+        "external_search": { "type": "boolean" },
+        "allowed_domains": { "type": "array", "items": { "type": "string", "minLength": 3 } }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_tokens": { "type": "integer", "minimum": 1000 },
+        "max_tool_calls": { "type": "integer", "minimum": 1, "maximum": 500 },
+        "timeout_seconds": { "type": "integer", "minimum": 10, "maximum": 7200 }
+      }
+    }
+  }
+}

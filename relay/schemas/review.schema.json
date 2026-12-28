@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "criteria", "findings"],
+  "properties": {
+    "verdict": { "type": "string", "enum": ["PASS", "FAIL", "NEEDS_INFORMATION"] },
+    "criteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["criterion", "passed", "evidence"],
+        "properties": {
+          "task_id": { "type": "string" },
+          "criterion": { "type": "string" },
+          "passed": { "type": "boolean" },
+          "evidence": { "type": "string", "description": "path:line and what it shows." }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["severity", "source", "problem", "required_correction"],
+        "properties": {
+          "severity": { "type": "string", "enum": ["critical", "high", "medium", "low"] },
+          "source": { "type": "string" },
+          "line": { "type": "integer" },
+          "problem": { "type": "string" },
+          "impact": { "type": "string" },
+          "required_correction": { "type": "string" }
+        }
+      }
+    },
+    "missing_information": { "type": "array", "items": { "type": "string" } },
+    "observed": { "type": "object", "description": "Filled in by the Relay host. Leave it out." }
+  }
+}

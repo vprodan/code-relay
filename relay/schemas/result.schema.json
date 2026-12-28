@@ -1,0 +1,39 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "summary", "unresolved_issues", "context_requests"],
+  "properties": {
+    "status": { "type": "string", "enum": ["success", "failed", "blocked", "needs_context", "partial", "cancelled"] },
+    "summary": { "type": "string", "description": "What was done, outcome first, in at most three sentences." },
+    "report": { "type": "string", "description": "Analyst tasks only: the requested analysis with source references." },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "description"],
+        "properties": { "path": { "type": "string" }, "description": { "type": "string" } }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["criterion", "source"],
+        "properties": { "criterion": { "type": "string" }, "source": { "type": "string", "description": "path:line that satisfies the criterion." } }
+      }
+    },
+    "unresolved_issues": { "type": "array", "items": { "type": "string" } },
+    "context_requests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["question", "reason"],
+        "properties": { "question": { "type": "string" }, "scope": { "type": "string" }, "reason": { "type": "string" } }
+      }
+    },
+    "observed": { "type": "object", "description": "Filled in by the Relay host. Leave it out." }
+  }
+}

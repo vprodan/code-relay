@@ -1,0 +1,12 @@
+{
+  "name": "code-relay",
+  "owner": { "name": "Vadym Prodan" },
+  "description": "The Relay orchestration plugin for Claude Code",
+  "plugins": [
+    {
+      "name": "relay",
+      "source": "./relay",
+      "description": "Plans with a strong model, searches with a cheap one, and gives every specialist one task and a fresh context."
+    }
+  ]
+}

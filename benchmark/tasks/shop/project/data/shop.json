@@ -1,0 +1,11 @@
+{
+  "products": [
+    { "sku": "MUG", "name": "Mug", "price": 1250, "stock": 12 },
+    { "sku": "TEA", "name": "Green tea", "price": 799, "stock": 3 },
+    { "sku": "POT", "name": "Teapot", "price": 3400, "stock": 0 }
+  ],
+  "orders": [
+    { "id": "o-1", "customer": "Ada", "lines": [{ "sku": "MUG", "quantity": 2, "price": 1250 }], "discount": 0, "total": 2500 },
+    { "id": "o-2", "customer": "Lin, Mae", "lines": [{ "sku": "TEA", "quantity": 1, "price": 799 }], "discount": 100, "total": 699 }
+  ]
+}

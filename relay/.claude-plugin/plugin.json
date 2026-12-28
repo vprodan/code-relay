@@ -1,0 +1,60 @@
+{
+  "name": "relay",
+  "displayName": "Relay",
+  "version": "0.1.0",
+  "description": "Plans with a strong model, searches with a cheap one, and gives every specialist one task and a fresh context. A deterministic workflow coordinates the work, checks it and limits its cost.",
+  "author": {
+    "name": "Vadym Prodan"
+  },
+  "license": "MIT",
+  "keywords": [
+    "orchestration",
+    "multi-agent",
+    "workflow",
+    "cost",
+    "context"
+  ],
+  "engines": {
+    "claude-code": ">=2.1.323"
+  },
+  "userConfig": {
+    "economy_model": {
+      "type": "string",
+      "title": "Economy model",
+      "description": "Model for searches and for running commands. An alias such as haiku, or a full model ID. Empty: haiku."
+    },
+    "standard_model": {
+      "type": "string",
+      "title": "Standard model",
+      "description": "Model for specialists and the reviewer. Empty: sonnet."
+    },
+    "premium_model": {
+      "type": "string",
+      "title": "Premium model",
+      "description": "Model for planning. Empty: opus."
+    },
+    "review_policy": {
+      "type": "string",
+      "title": "Independent review",
+      "description": "auto reviews risky or insufficiently tested changes. always reviews every change. never turns the review off. Empty: auto."
+    },
+    "max_estimated_cost_usd": {
+      "type": "number",
+      "title": "Cost limit per run (USD)",
+      "description": "Relay starts no new agent after the estimated cost reaches this amount. Projects cannot raise it. Empty: 10.",
+      "min": 0.01
+    },
+    "max_agent_invocations": {
+      "type": "number",
+      "title": "Agent limit per run",
+      "description": "The most agents one run may start. Projects cannot raise it. Empty: 24.",
+      "min": 1,
+      "max": 200
+    },
+    "allow_external_search": {
+      "type": "boolean",
+      "title": "Allow web access for Scouts",
+      "description": "Lets Scouts search the web and read web pages in every run. Off by default. The option --external allows it for one run."
+    }
+  }
+}

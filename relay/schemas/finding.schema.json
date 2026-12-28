@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "answer", "findings", "missing_information"],
+  "properties": {
+    "status": { "type": "string", "enum": ["success", "partial", "not_found"] },
+    "answer": { "type": "string", "description": "Direct answer to the question in at most four sentences." },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "lines", "kind", "summary", "confidence"],
+        "properties": {
+          "source": { "type": "string", "description": "File path, or URL for an external source." },
+          "lines": { "type": "array", "items": { "type": "integer" }, "description": "First and last line. Use [0, 0] for a URL." },
+          "symbol": { "type": "string", "description": "Exact identifier found in those lines." },
+          "kind": { "type": "string", "enum": ["code", "test", "config", "documentation", "convention", "history"] },
+          "summary": { "type": "string" },
+          "confidence": { "type": "string", "enum": ["high", "medium", "low"] }
+        }
+      }
+    },
+    "related_files": { "type": "array", "items": { "type": "string" } },
+    "missing_information": { "type": "array", "items": { "type": "string" } },
+    "uncertainties": { "type": "array", "items": { "type": "string" }, "description": "Assumptions that the sources do not prove." },
+    "observed": { "type": "object", "description": "Filled in by the Relay host. Leave it out." }
+  }
+}

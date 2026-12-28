@@ -1,0 +1,6 @@
+{
+  "project": "benchmark/tasks/shop/project",
+  "size": "larger: three independent features, six or more files",
+  "verify": "npm test",
+  "objective": "Add three features to this shop, with tests for each one, and update the README. (1) Percentage discounts: a discount code may have `percent` instead of `amount`. Round the discount half up to whole cents. A discount never exceeds the subtotal, also for fixed amounts. A code may have an `expires` ISO timestamp. `discountFor` accepts the current time as a fourth argument `now` (a Date, by default the current time) and throws RangeError `Expired discount code: <code>` when `now` is equal to or later than `expires`. (2) CSV export: `toCsv(orders)` in src/export.js returns a header line `id,customer,discount,total` and one line per order, with amounts such as 12.50. Lines end with \\r\\n, including the last one. Quote a value only if it contains a comma, a double quote, CR or LF, and double the quotes inside it. The command `node src/cli.js export` prints this CSV. (3) Low stock: `lowStock(products, threshold)` in src/catalog.js returns { sku, name, stock } for products whose stock is at most the threshold, by default 5, sorted by stock and then by name. The command `node src/cli.js stock --low N` prints them in the format of the stock command. N is optional and may be 0."
+}

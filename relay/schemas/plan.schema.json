@@ -1,0 +1,50 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["decision", "strategy", "tasks", "missing_information"],
+  "properties": {
+    "decision": { "type": "string", "enum": ["ready", "need_context", "blocked", "replan", "complete"] },
+    "objective": { "type": "string" },
+    "strategy": { "type": "string", "description": "The approach in at most three sentences." },
+    "reason": { "type": "string", "description": "Why the decision is blocked, replan or complete." },
+    "constraints": { "type": "array", "items": { "type": "string" } },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "role", "profile", "objective", "dependencies", "acceptance_criteria", "risk", "model_tier"],
+        "properties": {
+          "id": { "type": "string", "description": "Short identifier such as T1." },
+          "role": { "type": "string", "description": "Expertise in snake_case, such as software_engineer or test_engineer." },
+          "profile": { "type": "string", "enum": ["editor", "analyst"], "description": "editor changes files. analyst only reads." },
+          "objective": { "type": "string" },
+          "dependencies": { "type": "array", "items": { "type": "string" } },
+          "context_refs": { "type": "array", "items": { "type": "string" }, "description": "Finding identifiers the specialist needs." },
+          "read_paths": { "type": "array", "items": { "type": "string" } },
+          "write_paths": { "type": "array", "items": { "type": "string" }, "description": "Files or directories an editor may change. Empty for an analyst." },
+          "acceptance_criteria": { "type": "array", "items": { "type": "string" } },
+          "verified_by": { "type": "array", "items": { "type": "string" }, "description": "Verification command identifiers that fully prove the criteria." },
+          "risk": { "type": "string", "enum": ["low", "medium", "high"] },
+          "model_tier": { "type": "string", "enum": ["economy", "standard", "premium"] }
+        }
+      }
+    },
+    "risks": { "type": "array", "items": { "type": "string" } },
+    "missing_information": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["question"],
+        "properties": {
+          "question": { "type": "string" },
+          "scope": { "type": "string" },
+          "reason": { "type": "string" },
+          "ask_user": { "type": "boolean", "description": "True when only the user can answer." }
+        }
+      }
+    },
+    "observed": { "type": "object", "description": "Filled in by the Relay host. Leave it out." }
+  }
+}

@@ -5,11 +5,12 @@ import { accessSync, constants, existsSync, mkdirSync, readFileSync } from 'node
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { TIERS } from '../core/router.mjs';
+import { parseModel, TIERS } from '../core/router.mjs';
 import { usageLines } from '../core/report.mjs';
 import { createBudget } from '../core/budget.mjs';
 import { validatePlan } from '../core/plan.mjs';
 import { loadProviders } from '../providers/index.mjs';
+import { checkCodex } from '../providers/codex.mjs';
 import { ConfigError, PROJECT_FILE, loadConfig } from './config.mjs';
 import { countCache, loadMemory } from './memory.mjs';
 import { workflowResult } from './activity.mjs';
@@ -56,8 +57,7 @@ export function statusView(args, { store, cwd, env }) {
   const state = result?.state || (result ? `Workflow ${result.status}` : !launched ? 'Prepared, not started' : active.size ? 'Running' : 'Running between agents, or interrupted');
   const budget = createBudget(spec.config);
   for (const { header, observed } of attempts) {
-    budget.totals.invocations += 1;
-    budget.record({ role: header.external ? `${header.agent} (external)` : header.agent, requested: header.model, usage: observed.usage });
+    budget.restore(header, observed, header.external ? `${header.agent} (external)` : header.agent);
   }
   const group = (name) => tasks.filter((t) => t.state === name).map((t) => `${t.id} (${t.model_tier}: ${spec.config.models[t.model_tier]}): ${t.objective}`);
   const { execution, budgets } = spec.config;
@@ -161,8 +161,13 @@ export async function doctorView(_args, { store, cwd, env, input = {} }) {
     check('Configuration', true, existsSync(join(project.root, PROJECT_FILE)) ? `${PROJECT_FILE} is valid` : 'plugin defaults and your options');
     for (const warning of warnings) check('Configuration', null, warning);
     const allowlist = files.map((s) => s.value.availableModels).find(Array.isArray);
+    if (TIERS.some((tier) => parseModel(config.models[tier]).provider === 'codex')) checkCodex(check, project.root, env);
     for (const tier of TIERS) {
       const model = config.models[tier];
+      if (parseModel(model).provider === 'codex') {
+        check(`Model for ${tier}`, null, `${model}. The cost limit does not count Codex work.`);
+        continue;
+      }
       const override = env[`ANTHROPIC_DEFAULT_${model.toUpperCase()}_MODEL`];
       const listed = !allowlist || allowlist.some((entry) => String(entry).includes(model));
       check(`Model for ${tier}`, listed ? null : false, `${model}${override ? ` (your environment sets it to ${override})` : ''}. ${listed ? 'Claude Code confirms access when the first agent starts.' : 'availableModels in your settings does not list it.'}`);

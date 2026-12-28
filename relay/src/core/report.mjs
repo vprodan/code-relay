@@ -22,8 +22,11 @@ export function usageLines(budget) {
     return `${m.role} on ${m.model}${swapped}: ${count(m.invocations, 'invocation')}, ${tokens}, ${cost}`;
   });
   const { totals } = budget;
-  const known = totals.unmeasured + totals.unpriced === 0;
-  lines.push(`Total: ${count(totals.invocations, 'invocation')}, ${number(budget.newTokens())} new tokens, about $${totals.cost_usd.toFixed(4)}${known ? '' : ', plus unmeasured calls'}`);
+  const partial = totals.unmeasured + totals.unpriced > 0;
+  lines.push(`Total: ${count(totals.invocations, 'invocation')}, ${number(budget.newTokens())} new tokens, about $${totals.cost_usd.toFixed(4)}${partial ? ' for priced work' : ''}`);
+  if (Object.values(budget.byModel).some((m) => m.requested.startsWith('codex:'))) {
+    lines.push('The cost limit does not count Codex work. Agent and time limits apply. Relay counts reported new tokens before the next agent starts.');
+  }
   if (totals.cache_hits) lines.push(`Reused ${count(totals.cache_hits, 'cached finding')} instead of searching again`);
   return lines;
 }

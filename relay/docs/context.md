@@ -9,10 +9,10 @@ An agent should know everything it needs for its task and nothing else. This pag
 | Scout | One question, the ranked file list | The plan, other answers |
 | Boss | Objective, findings, relevant decisions, verification commands, limits | File access, conversations of other agents |
 | Specialist | One task with its criteria and constraints, the evidence for its files, short results of the tasks it depends on | The plan, other tasks, unrelated findings, earlier attempts' conversations |
-| Runner | The commands | Everything else |
+| Runner | Commands and, for an external agent, its task text | Other tasks |
 | Reviewer | Objective, criteria, reasons for corrections, the real diff, command results | The implementer's summary. It sees the claimed changes, marked as unproven. |
 
-The Boss, the specialists and the reviewer also get your `CLAUDE.md` files from Claude Code, as every subagent does. Your project rules therefore apply to their work. Scouts and the Runner do not load them, because they only search and run commands. For a fact that matters only to some objectives, use `knowledge` in `.claude/relay.json`. Relay then adds it only when it fits.
+The Boss, Claude specialists and the Claude reviewer also get your `CLAUDE.md` files from Claude Code. Claude Scouts and the Runner do not load them. Codex uses its own instructions and configuration. Relay requests an ephemeral Codex session without saved memories. For a fact that matters only to some objectives, use `knowledge` in `.claude/relay.json`. Relay then adds it only when it fits.
 
 ## How a package is built
 

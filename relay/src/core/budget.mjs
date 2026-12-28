@@ -1,5 +1,8 @@
 // Counts agent calls, tokens and estimated cost, and refuses work beyond the limits.
-// Numbers come from the host's transcript measurements. A missing number stays unknown.
+// Numbers come from the host's measurements. A missing number stays unknown.
+
+// Each Codex task needs a Claude Runner too. Reserve both before either starts.
+const invocations = (provider) => provider === 'codex' ? 2 : 1;
 
 export function createBudget(config, seed = null) {
   const totals = {
@@ -19,16 +22,26 @@ export function createBudget(config, seed = null) {
     byModel,
     newTokens,
     /** Returns the reason a new agent may not start, or null after counting it. */
-    reserve() {
+    reserve(provider) {
       const { max_agent_invocations: calls } = config.execution;
       const { max_total_tokens: tokens, max_estimated_cost_usd: cost } = config.budgets;
       if (totals.invocations >= calls) return `The run used all ${calls} agent invocations (execution.max_agent_invocations).`;
+      if (totals.invocations + invocations(provider) > calls) return 'Codex and its Claude Runner need two agent invocations. Only one remains.';
       if (newTokens() >= tokens) return `The run used ${newTokens()} new tokens. The limit is ${tokens} (budgets.max_total_tokens).`;
       if (totals.cost_usd >= cost) return `The estimated cost reached $${totals.cost_usd.toFixed(2)}. The limit is $${cost.toFixed(2)} (budgets.max_estimated_cost_usd).`;
-      totals.invocations += 1;
+      totals.invocations += invocations(provider);
       return null;
     },
-    record({ role, requested, usage }) {
+    restore(header, observed, role) {
+      const provider = header.external && header.external.provider;
+      totals.invocations += invocations(provider);
+      this.record({ role, requested: header.model, provider, usage: observed.usage, runnerUsage: observed.runner_usage });
+    },
+    record({ role, requested, provider, usage, runnerUsage }) {
+      if (provider === 'codex') {
+        this.record({ role: 'runner', requested: config.models[config.agents.runner.tier], usage: runnerUsage });
+        requested = `codex:${requested}`;
+      }
       const model = (usage && usage.model) || requested;
       const entry = byModel[`${role} ${model}`] ??= {
         role, model, requested, invocations: 0, input: 0, output: 0, cache_write: 0, cache_read: 0, cost_usd: 0, unmeasured: 0, unpriced: 0,

@@ -31,7 +31,7 @@ Set these in `/config`, or with `claude plugin configure relay@code-relay`.
 | `standard_model` | `sonnet` | Model for specialists and the reviewer |
 | `premium_model` | `opus` | Model for planning |
 | `review_policy` | `auto` | `auto`, `always` or `never` |
-| `max_estimated_cost_usd` | 10 | Cost limit per run |
+| `max_estimated_cost_usd` | 10 | Cost limit per run, excluding Codex |
 | `max_agent_invocations` | 24 | Agent limit per run |
 | `allow_external_search` | off | Web access for Scouts in every run |
 
@@ -84,7 +84,7 @@ Create `.claude/relay.json` with only the values that you want to change:
 | `security.protected_paths` | `[]` | More files or folders that agents must not change. No wildcards. |
 | `knowledge` | `[]` | Facts about the project that planning should know |
 
-"New tokens" are input, cache writes and output. Cache reads are not counted, because they cost about a tenth of the input price.
+"New tokens" are uncached input, cache writes and output. Relay lists cache reads separately.
 
 `execution.max_parallel_writers` exists and accepts only `1`. See [scheduling](architecture.md#scheduling).
 
@@ -96,7 +96,13 @@ Every tier accepts an alias (`haiku`, `sonnet`, `opus`, `fable`) or a full Claud
 
 If `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` is set, Claude Code ignores Relay's routing. Relay shows a warning.
 
-To use agents from another vendor, read [Other agents](providers.md).
+### Codex
+
+Set `standard_model` in your own `/config` to `codex:<model>` to use Codex for standard-tier tasks and review. Use a model ID available to your Codex account. Leave `premium_model` and the Runner on Claude. See [Providers](providers.md#use-codex) for Scout routing and setup.
+
+Only the user's options may select Codex. Keep external models out of `.claude/relay.json`, including `models.fallbacks`. A project can move the Runner to another Claude tier.
+
+**The cost limit and `--max-cost` exclude Codex work.** Each Codex task uses two agent slots, including the Claude Runner. The time limit applies. Reported Codex tokens count towards `budgets.max_total_tokens` before the next dispatch. Relay cannot enforce `max_tokens` or `max_tool_calls` inside the CLI.
 
 ## Spend less
 

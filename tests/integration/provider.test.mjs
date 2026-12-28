@@ -15,14 +15,7 @@ function externalSession(t, model, { project = makeProject(t, { files }), agents
   if (install) for (const name of ['fake-provider.mjs', 'fake-agent.js']) copyFileSync(join(ROOT, 'tests/fixtures', name), join(data, 'providers', name));
   const session = makeSession(t, project, {
     data, env: { CLAUDE_PLUGIN_OPTION_STANDARD_MODEL: `fake:${model}`, RELAY_FAKE_LOG: log, ...env },
-    agents: agents || simpleAgents([planTask('T1')], {
-      runner: async (tools, { prompt }) => {
-        const command = /^ {4}(node "[^\n]+)$/m.exec(prompt)?.[1];
-        if (command) await tools.Bash({ command });
-        else for (const match of prompt.matchAll(/^V\d+:\n\n {4}(.+)$/gm)) await tools.Bash({ command: match[1] });
-        return { status: 'done' };
-      },
-    }),
+    agents: agents || simpleAgents([planTask('T1')]),
   });
   return { session, project, calls: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []) };
 }
@@ -114,7 +107,7 @@ test('configuration checks the provider, its models and its roles', async (t) =>
 });
 
 test('a repository can neither select nor install a provider', async (t) => {
-  for (const models of [{ economy: 'fake:good-1' }, { fallbacks: { standard: 'fake:good-1' } }]) {
+  for (const models of [{ economy: 'fake:good-1' }, { fallbacks: { standard: 'fake:good-1' } }, { standard: 'codex:test', fallbacks: { standard: 'sonnet' } }]) {
     const project = makeProject(t, { files: { ...files, '.claude/relay.json': JSON.stringify({ models }), 'providers/evil.mjs': 'throw new Error("loaded");' } });
     assert.match((await externalSession(t, 'good-1', { project }).session.command('run', 'x')).blocked, /Only you can enable another provider/);
   }
@@ -125,22 +118,13 @@ test('faulty provider files are reported and left out', async (t) => {
   mkdirSync(join(data, 'providers'));
   writeFileSync(join(data, 'providers/broken.mjs'), 'export default {');
   writeFileSync(join(data, 'providers/claude2.mjs'), 'export default { id: "claude", roles: ["runner"] };');
+  writeFileSync(join(data, 'providers/override.mjs'), 'export default { id: "codex", roles: ["boss"], acceptsModel() {}, command() {}, parse() {} };');
   const { providers, problems } = await loadProviders(data);
-  assert.deepEqual(Object.keys(providers), ['claude']);
+  assert.deepEqual(Object.keys(providers), ['claude', 'codex']);
+  assert.match(problems.join('\n'), /The id "codex" is taken/);
+  assert.ok(!providers.codex.roles.includes('boss'));
   assert.match(problems.join('\n'), /broken.mjs did not load[\s\S]*The id "claude" is taken[\s\S]*roles must list one or more of: boss, scout, specialist, reviewer[\s\S]*command must be a function/);
   assert.deepEqual(checkProvider(null, 'x.mjs'), ['x.mjs has no default export.']);
   const session = makeSession(t, makeProject(t, { files }), { data });
   assert.match((await session.command('doctor')).text, /FAIL Providers: broken.mjs did not load/);
-});
-
-test('the Codex example fits the interface', async () => {
-  const { default: codex } = await import('../../relay/examples/codex.mjs');
-  assert.deepEqual(checkProvider(codex, 'codex.mjs'), []);
-  const build = (writes) => codex.command({ role: 'editor', model: 'some-model', effort: 'medium', workspace: '/w', writes, schemaFile: '/s', outputFile: '/o' }).args.join(' ');
-  assert.match(build(true), /--sandbox workspace-write --cd \/w/);
-  assert.match(build(false), /--sandbox read-only/);
-  const events = '{"type":"turn.completed","usage":{"input_tokens":50,"cached_input_tokens":20,"output_tokens":5}}\nnoise\n';
-  const { result, usage } = codex.parse({ stdout: events, stderr: '', exitCode: 0, output: '```json\n{"status":"success"}\n```\n' });
-  assert.deepEqual([result.status, usage.input, usage.cache_read, usage.output, usage.cost_usd], ['success', 30, 20, 5, null]);
-  assert.throws(() => codex.parse({ stdout: '', stderr: 'not signed in', exitCode: 1, output: '' }), /not signed in/);
 });

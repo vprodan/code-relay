@@ -17,7 +17,7 @@ import { validate } from '../core/schema.mjs';
 import { loadProviders } from '../providers/index.mjs';
 import { backup } from './guard.mjs';
 import { diffsFor } from './observe.mjs';
-import { redactDeep } from './redact.mjs';
+import { isSecretPath, redactDeep } from './redact.mjs';
 import { dirtyFiles, git, hashFiles, isGit } from './repo.mjs';
 import { hash, writeFile } from './store.mjs';
 
@@ -55,8 +55,10 @@ export async function runExternal(run, attempt, store) {
   if (!isGit(root)) return finish({ error: 'External agents need a Git repository, because Relay uses Git to check what they changed.' });
 
   const head = git(root, ['rev-parse', '--verify', '--quiet', 'HEAD'])?.trim() || null;
+  // Compare hashes for every path, but never put credential files in backups or diffs.
+  const canSave = (path) => !isSecretPath(path, spec.config.security.secret_paths);
   const before = hashFiles(root, dirtyFiles(root));
-  for (const path of Object.keys(before)) backup(store, run, root, path);
+  for (const path of Object.keys(before).filter(canSave)) backup(store, run, root, path);
   const temporary = mkdtempSync(join(tmpdir(), 'relay-'));
   const schemaFile = join(temporary, 'schema.json');
   const outputFile = join(temporary, 'output.json');
@@ -68,19 +70,29 @@ export async function runExternal(run, attempt, store) {
 
   /** Starts the program. Returns { result, usage } or { error }. */
   const start = () => {
-    const { file, args, env } = provider.command({ role: header.agent, model: header.external.model, effort: header.external.effort, workspace: root, writes, schemaFile, outputFile });
+    const { model, effort } = header.external;
+    const { file, args, env, guidance } = provider.command({ role: header.agent, model, effort, workspace: root, writes, schemaFile, outputFile });
     const ended = spawnSync(file, args, {
       cwd: root, encoding: 'utf8', timeout: header.limits.timeout_seconds * 1000, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, ...env },
-      input: `${instructions(header.agent)}\n\nReturn only JSON that matches this schema:\n${JSON.stringify(schema)}\n\n# Task\n\n${body}`,
+      input: [instructions(header.agent), guidance, `Return only JSON that matches this schema:\n${JSON.stringify(schema)}`, '# Task', body].filter(Boolean).join('\n\n'),
     });
-    if (ended.error) return { error: `${file} did not finish. ${ended.error.message}` };
+    if (ended.error?.code === 'ENOENT') return { error: `${file} was not found. Install it on PATH and run /relay:doctor.` };
+    const timedOut = ended.error?.code === 'ETIMEDOUT';
+    if (ended.error && !timedOut) return { interrupted: true, error: `${file} did not finish. ${ended.error.message}` };
+    // A timed-out process can still have reported usage. Never accept its final answer.
+    let parsed;
     try {
-      const { result, usage } = provider.parse({ stdout: ended.stdout, stderr: ended.stderr, exitCode: ended.status, output: existsSync(outputFile) ? readFileSync(outputFile, 'utf8') : '' });
-      const problems = validate(result, schema, 'result');
-      return problems.length ? { error: `${name} returned an invalid result. ${problems.slice(0, 3).join(' ')}`, usage } : { result, usage };
+      const output = existsSync(outputFile) ? readFileSync(outputFile, 'utf8') : '';
+      parsed = provider.parse({ model, stdout: ended.stdout, stderr: ended.stderr, exitCode: ended.status, output });
     } catch (error) {
-      return { error: `${file} ended with exit code ${ended.status} and gave no usable result. ${error.message}` };
+      const reason = ended.signal || `exit code ${ended.status}`;
+      parsed = { error: `${file} ended with ${reason} and gave no usable result. ${error.message}`, usage: error.usage, interrupted: ended.status !== 0 };
     }
+    const { result, usage } = parsed;
+    if (timedOut) return { interrupted: true, usage, error: `${file} timed out after ${header.limits.timeout_seconds} seconds. Check the files and give it a smaller task.` };
+    if (parsed.error) return parsed;
+    const problems = validate(result, schema, 'result');
+    return problems.length ? { error: `${name} returned an invalid result. ${problems.slice(0, 3).join(' ')}`, usage } : { result, usage };
   };
 
   let outcome;
@@ -95,12 +107,14 @@ export async function runExternal(run, attempt, store) {
   // Compare the workspace in every case. A program that crashed may have changed files first.
   const now = hashFiles(root, dirtyFiles(root));
   const modified = [...new Set([...Object.keys(before), ...Object.keys(now)])].filter((path) => (before[path] ?? null) !== (now[path] ?? null)).sort();
-  for (const path of modified) saveOriginal(store, run, root, path, head);
-  const observed = { modified_files: modified, diffs: diffsFor(store, run, root, modified), usage: outcome.usage || null };
+  const reportable = modified.filter(canSave);
+  for (const path of reportable) saveOriginal(store, run, root, path, head);
+  const observed = { modified_files: reportable, diffs: diffsFor(store, run, root, reportable), usage: outcome.usage || null };
   if ((git(root, ['rev-parse', '--verify', '--quiet', 'HEAD'])?.trim() || null) !== head) {
     return finish({ error: `${name} changed the Git history. The latest commit was ${head || 'none'} before.`, observed: { ...observed, outside: ['the latest commits'] } });
   }
-  const outside = modified.filter((path) => !writes || !coveredBy(header.write || [], path) || isProtected(path, spec.config.security.protected_paths));
+  const outside = modified.filter((path) => !writes || !coveredBy(header.write || [], path) || !canSave(path) || isProtected(path, spec.config.security.protected_paths));
   if (outside.length) return finish({ error: `${name} changed files outside its task: ${outside.join(', ')}.${outcome.error ? ` ${outcome.error}` : ''}`, observed: { ...observed, outside } });
+  if (outcome.interrupted && modified.length) observed.interrupted = true;
   return finish(outcome.error ? { error: outcome.error, observed } : { result: outcome.result, observed });
 }

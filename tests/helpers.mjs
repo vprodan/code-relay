@@ -234,7 +234,8 @@ export const simpleAgents = (tasks, extra = {}) => ({
   },
   analyst: async () => success({ report: 'The analysis.' }),
   runner: async (tools, { header, prompt }) => {
-    for (const command of [...prompt.matchAll(/^V\d+:\n\n {4}(.+)$/gm)].map((m) => m[1])) await tools.Bash({ command });
+    if (header.external) await tools.Bash({ command: /^ {4}(node "[^\n]+)$/m.exec(prompt)[1] });
+    else for (const match of prompt.matchAll(/^V\d+:\n\n {4}(.+)$/gm)) await tools.Bash({ command: match[1] });
     return { status: 'done' };
   },
   reviewer: async () => pass(),

@@ -79,10 +79,13 @@ export async function orchestrate(spec, host) {
       return { problem: failure('INVALID_CONTEXT', 'The same request already failed and there is no new information.', { run_level: true }) };
     }
     seenRequests.add(request);
-    const refusal = budget.reserve();
+    const r = { ...route(operation, config, tier), ...(model ? parseModel(model) : {}) };
+    const refusal = budget.reserve(r.provider);
     if (refusal) throw new Stop('BLOCKED', 'RESOURCE_LIMIT', refusal);
 
-    const r = { ...route(operation, config, tier), ...(model ? parseModel(model) : {}) };
+    const record = (observed) => budget.record({
+      role: r.role, requested: r.model, provider: r.provider, usage: observed && observed.usage, runnerUsage: observed && observed.runner_usage,
+    });
     const attempt = nextAttempt(key);
     const limits = config.limits[r.role];
     const provider = providerFor(r.provider);
@@ -97,23 +100,24 @@ export async function orchestrate(spec, host) {
     try {
       const outcome = await withDeadline(host.agent(call.prompt, call.options), limits.timeout_seconds);
       if (outcome.expired) {
-        budget.record({ role: r.role, requested: r.model, usage: null });
+        record(null);
         return { problem: failure('TIMEOUT', `The agent did not finish within ${limits.timeout_seconds} seconds.`, { late: true }) };
       }
       raw = outcome.value;
     } catch (error) {
-      budget.record({ role: r.role, requested: r.model, usage: null });
+      record(null);
       return { problem: classifyError(error) };
     }
     const observed = (raw && raw.observed) || null;
     if (raw && (!observed || observed.nonce !== spec.nonce)) {
       throw new Stop('FAILED', 'PLATFORM_LIMITATION', 'The Relay hooks did not check an agent result, so Relay stopped. Run /relay:doctor.');
     }
-    budget.record({ role: r.role, requested: r.model, usage: observed && observed.usage });
-    if (observed && observed.outside) {
+    record(observed);
+    if (observed && (observed.outside || observed.interrupted)) {
       // A new attempt would see these files as existing work, so only the user can resolve this.
-      throw new Stop('FAILED', 'PERMISSION_DENIED', `${observed.external_error} Relay stopped and kept the files.`, {
-        next: [`Check ${observed.outside.join(', ')}. Undo the changes that you do not want, and then use /relay:resume.`],
+      const paths = observed.outside || observed.modified_files;
+      throw new Stop('FAILED', observed.outside ? 'PERMISSION_DENIED' : 'UNKNOWN_FAILURE', `${observed.external_error} Relay stopped and kept the files.`, {
+        next: [`Check ${paths.join(', ')}. Undo the changes that you do not want, and then use /relay:resume.`],
       });
     }
     const value = provider.fromResult(raw);

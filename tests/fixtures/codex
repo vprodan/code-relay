@@ -1,0 +1,52 @@
+#!/usr/bin/env node
+// Installed as "codex" on the test PATH. The selected model controls failures.
+const { appendFileSync, readFileSync, writeFileSync } = require('node:fs');
+const args = process.argv.slice(2);
+const input = args[0] === 'exec' ? readFileSync(0, 'utf8') : '';
+appendFileSync(process.env.RELAY_CODEX_LOG, JSON.stringify({ args, input, cwd: process.cwd() }) + '\n');
+
+if (args[0] === '--version') {
+  console.log('codex-cli 0.180.0');
+  process.exit(0);
+}
+if (args.join(' ') === 'login status') {
+  console.error(process.env.RELAY_SIGNED_OUT ? 'Not logged in' : 'Logged in using ChatGPT');
+  process.exit(process.env.RELAY_SIGNED_OUT ? 1 : 0);
+}
+const value = (flag) => args[args.indexOf(flag) + 1];
+const model = value('--model');
+const file = value('--output-last-message');
+const event = (e) => console.log(JSON.stringify(e));
+if (model === 'signed-out') {
+  console.error('Error: Not logged in. Run `codex login` or set CODEX_API_KEY.');
+  process.exit(1);
+}
+if (model === 'unknown') {
+  event({ type: 'turn.failed', error: { message: "The 'unknown' model is not supported when using Codex with a ChatGPT account." } });
+  process.exit(1);
+}
+if (model === 'wreck' || model === 'crash') {
+  writeFileSync(model === 'wreck' ? 'src/a.js' : 'T1.txt', 'damaged\n');
+  console.error('private diagnostic');
+  process.exit(3);
+}
+if (model === 'stray') writeFileSync('stray.txt', 'outside the task\n');
+if (model === 'secret') writeFileSync('.env', 'changed private marker\n');
+if (model === 'hang') setInterval(() => {}, 1000);
+const result = { status: 'success', summary: 'Done.', context_requests: [], unresolved_issues: [] };
+let message = result;
+if (input.includes('You are a Scout')) {
+  message = { status: 'success', answer: 'The value is 1.', missing_information: [],
+    findings: [{ source: 'src/a.js', lines: [1, 1], symbol: 'a', kind: 'code', summary: 'Defines a.', confidence: 'high' }] };
+} else if (input.includes('independent Reviewer')) {
+  message = { verdict: 'PASS', criteria: [{ criterion: 'All', passed: true, evidence: 'T1.txt:1' }], findings: [] };
+} else if (input.includes('exactly one analysis')) {
+  message.report = 'The value in src/a.js:1 is 1.';
+} else if (model === 'good') {
+  writeFileSync('T1.txt', 'T1\n');
+  message.changes = [{ path: 'T1.txt', description: 'Created.' }];
+}
+if (model === 'invalid') message.status = 'maybe';
+if (model !== 'empty') writeFileSync(file, model === 'malformed' ? 'private diagnostic' : JSON.stringify(message));
+event({ type: 'item.completed', item: { type: 'agent_message', text: 'Not the output file.' } });
+event({ type: 'turn.completed', usage: { input_tokens: 50, cached_input_tokens: 20, output_tokens: 5 } });

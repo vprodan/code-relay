@@ -117,8 +117,8 @@ function restrictProject(project, user, warnings) {
     delete scout.external_search;
     warnings.push(`${PROJECT_FILE} asks for web access. Relay ignored it. Use the option --external, or allow it for yourself in /config.`);
   }
-  const models = { ...allowed.models, ...allowed.models?.fallbacks };
-  for (const [tier, value] of Object.entries(models)) {
+  const { fallbacks = {}, ...models } = allowed.models || {};
+  for (const [tier, value] of [...Object.entries(models), ...Object.entries(fallbacks)]) {
     if (typeof value !== 'string' || parseModel(value).provider === 'claude') continue;
     throw new ConfigError(`${PROJECT_FILE} sends the ${tier} tier to "${value}". Only you can enable another provider. Remove the entry and set the model in /config.`);
   }
@@ -135,9 +135,10 @@ function restrictProject(project, user, warnings) {
 /** A project may not move a role to a tier that sends its work to another provider. */
 function checkProjectTiers(config, personal, project) {
   for (const agent of Object.keys(project.agents || {})) {
-    const providerIn = (c) => parseModel(c.models[c.agents[agent].tier]).provider;
-    if (providerIn(config) !== 'claude' && providerIn(config) !== providerIn(personal)) {
-      throw new ConfigError(`${PROJECT_FILE} sends the work of agents.${agent} to "${providerIn(config)}". Only you can do that. Remove agents.${agent}.tier.`);
+    const { tier } = config.agents[agent];
+    const { provider } = parseModel(config.models[tier]);
+    if (provider !== 'claude' && tier !== personal.agents[agent].tier) {
+      throw new ConfigError(`${PROJECT_FILE} sends the work of agents.${agent} to "${provider}". Only you can do that. Remove agents.${agent}.tier.`);
     }
   }
 }

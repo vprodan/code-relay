@@ -20,6 +20,13 @@ Start with `/relay:doctor`. It starts no agent and names most problems.
 | The verification fails before any change | The project's checks already failed. Correct them first, or name another command with `--verify`. |
 | The run is still working, but nothing moves | Look in `/workflows` for an agent that waits for your permission. This time counts toward the limit of the agent. |
 | `.claude/relay.json has … problem(s)` | The message names each setting. `/relay:config` shows the valid result. |
+| Codex CLI missing or an unknown option | Install or update Codex CLI on the `PATH` used by Claude Code. Check `codex --version` and `codex exec --help`. Relay was tested with 0.180.0. |
+| Codex sign-in failed | Run `codex login`, then `codex login status` in the same shell. Restart Claude Code and check `/relay:doctor`. |
+| Codex cannot use the model | Choose an ID available to your account in `/config`. Sign-in alone cannot confirm model access. |
+| Codex cannot act as the Runner or Boss | Keep both roles on Claude. For a Codex Scout, follow [the economy tier setup](providers.md#use-codex). |
+| The ID `codex` is taken | Remove the old example from `providers/` in the data folder shown by `/relay:doctor`. |
+| Invalid or missing Codex result | Inspect any changes. Retry with a smaller task or choose a different model. Relay requires a single JSON answer matching the role's schema. |
+| Codex timed out or changed files outside its task | Inspect the workspace and Git history before resuming. Keep or undo the changes yourself. Split long tasks to fit the Runner's ten-minute timeout. |
 
 To stop a run, open `/workflows` and stop it there. Changes stay in the workspace, and `/relay:resume` continues the run.
 
@@ -29,7 +36,7 @@ If the session ended in the middle of a run, Relay cannot see that at once. It t
 
 **Work**
 
-- Editors cannot run commands, and cannot delete or rename files. The report asks you to do that.
+- Claude editors cannot run commands, delete or rename files. For Codex, see [external agent limits](security.md#codex-and-other-external-agents).
 - Editors run one at a time. Only reading and analysis run in parallel.
 - Relay has no Git worktrees, because they would miss uncommitted work.
 - The Scout searches text, with patterns for symbols. It has no language server or syntax tree.
@@ -39,7 +46,7 @@ If the session ended in the middle of a run, Relay cannot see that at once. It t
 
 - Relay checks limits before an agent starts and before each tool call. The last response can go over a limit.
 - Cost is an estimate from list prices in `config/pricing.json`. It does not include the session that starts Relay. In our live runs that was about $0.004 with a new Haiku session. It is more with a larger model or a long conversation.
-- Models without a listed price count as unknown cost. The cost limit cannot count them.
+- Codex cost is unknown and excluded from the cost limit. The Claude Runner still counts. Relay reserves two agent slots per Codex task, enforces the time limit and counts reported new tokens after the task. It cannot stop individual Codex tool calls.
 
 **Platform**
 
@@ -52,6 +59,6 @@ If the session ended in the middle of a run, Relay cannot see that at once. It t
 
 - Models through Amazon Bedrock, Google Cloud or another gateway
 - Windows. The hook filter needs a POSIX shell.
-- An external provider with a real service. Tests use a simulated agent.
+- Codex Scouts and analysts, and third-party provider files. See [Codex checks](testing.md#codex-in-version-020) for the roles tested live.
 - Web access of Scouts
 - Runs with more than three tasks, or in repositories with thousands of files

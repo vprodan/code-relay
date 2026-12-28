@@ -1,6 +1,16 @@
 # Security
 
-Relay adds restrictions to Claude Code. It does not remove any. Your permission rules, permission mode and sandbox settings still apply to every agent.
+Relay adds restrictions to Claude Code. Your permission rules, permission mode and sandbox settings apply to Claude agents, including the Runner that starts an external program. The tables and tool restrictions below describe Claude agents.
+
+## Codex and other external agents
+
+Only choose an external provider if you trust the project, the program and the service with your code. The task, file excerpts, diffs and verification results can go to the configured service. Only your own options can select an external provider. A repository cannot install one or move a role to an external tier.
+
+Claude Code checks the Runner's launch command. Relay cannot check individual tools, reads, network access, credential paths or overwrites inside Codex. Codex loads its own configuration, rules and hooks. Review those settings, including any connected tools, before enabling it.
+
+Relay requests Codex's `read-only` sandbox for Scouts, analysts and reviewers, and `workspace-write` only for editors. It disables subagents and built-in web search. The editor sandbox covers the workspace, which can include files outside the task.
+
+Relay compares the Git-visible workspace and the latest commit after the program exits. It stops for an out-of-scope change, a new commit or a crash after edits. It keeps the changes for inspection. Relay checks credential paths by hash and excludes their contents from backups and diffs. The comparison cannot see ignored files, reads or changes outside the workspace. See [Providers](providers.md#limits) for time, token and cost limits.
 
 ## Who enforces what
 

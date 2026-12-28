@@ -152,7 +152,7 @@ The numbers are defaults. Every retry is a new agent. It receives a short descri
 | --- | --- |
 | `src/core/` | Orchestrator logic without file access. The build bundles it into `workflows/orchestrate.js`. |
 | `src/host/` | Hooks, guard, observation, storage, configuration and views |
-| `src/providers/` | The provider interface and the Claude provider |
+| `src/providers/` | The provider interface, native Claude routing and the Codex CLI adapter |
 | `schemas/` | JSON Schemas for plans, findings, results, reviews, tasks and configuration |
 | `prompts/` | Role instructions and shared rules. The build writes `agents/` from them. |
 | `skills/` | The eight commands |

@@ -28,6 +28,7 @@ The tests cost nothing. They run the **built** workflow script, the real hooks a
 | `tests/integration/security.test.mjs` | Tools, write scope, links, credentials, embedded instructions, unrelated sessions |
 | `tests/integration/regression.test.mjs` | Defects that an independent review found before version 0.1.0 |
 | `tests/integration/provider.test.mjs` | An external agent, simulated by a small program |
+| `tests/integration/codex.test.mjs` | A stub `codex` first on `PATH` checks all four roles, sandbox arguments, stdin, results, diagnostics, usage, limits and changes after failures |
 | `tests/integration/host.test.mjs` | Configuration, search, cost calculation, status, doctor, review scope |
 
 Offline tests show that Relay builds the right prompt and refuses the right calls. They cannot show that Claude Code really starts a new conversation. The live checks do that.
@@ -43,6 +44,30 @@ node tests/live/isolation.mjs /tmp/run.jsonl
 ```
 
 `isolation.mjs` reads the transcripts that Claude Code wrote. For each agent it shows the model, the tools and whether the conversation was new. It fails when text or tool calls of one agent appear in another one. With `--marker <text>` it lists every agent whose conversation contains that text.
+
+### Codex in version 0.2.0
+
+Checked on 2026-12-28 with codex-cli 0.180.0 and Claude Code 2.1.358 on macOS, using disposable copies of `demo/retry-app`.
+
+One live `tests/live/run.sh` run used `--model haiku --strict-mcp-config --effort low` and a temporary plugin copy. Its hook script exported `CLAUDE_PLUGIN_OPTION_STANDARD_MODEL=codex:gpt-6.3-astra` and a temporary `CLAUDE_PLUGIN_DATA` for that session. The demo set the Boss, specialist and reviewer effort to low. No global setting changed.
+
+Claude planned one standard-tier task. A Codex editor added a retry argument and a zero-retry test. The Claude Runner's `npm test` passed all six tests and a Codex reviewer returned PASS. Relay read both final answers from files, validated them and counted usage from JSONL events.
+
+| Codex role | Sandbox | Uncached input | Cached input | Output |
+| --- | --- | ---: | ---: | ---: |
+| Editor | `workspace-write` | 9,175 | 76,395 | 1,230 |
+| Reviewer | `read-only` | 5,781 | 19,688 | 596 |
+
+The report counted 47,838 new tokens across seven invocations, including 16,782 new Codex tokens. It estimated $0.0513 for the Claude agents. **Codex cost was unknown and excluded from the cost limit.**
+
+Four separate CLI checks covered these cases.
+
+- The service rejected Relay's result schema with HTTP 400 and exit code 1. It required the optional `report` property in `required`. Relay therefore sends the schema on stdin and validates locally.
+- An unknown model gave a `turn.failed` event and exit code 1.
+- With the same configuration linked into a temporary home without credentials, `codex login status` and `codex exec` exited 1 and reported that login was required. The signed-in status check exited 0.
+- A short Node process deadline produced `ETIMEDOUT` and `SIGTERM`. This checked process termination, without waiting for Claude Code's ten-minute Bash limit.
+
+Scouts, analysts, malformed messages, crashes after edits and scope violations were checked offline. No Codex planning role was tested or enabled. These checks do not establish sandbox isolation against a hostile project.
 
 ### Results for version 0.1.0
 

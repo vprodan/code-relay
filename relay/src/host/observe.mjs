@@ -111,6 +111,11 @@ function factsFor(input, contract, store) {
   }
   if (header.external) {
     const external = store.read(header.run, `external/${header.attempt}.result.json`);
+    // Keep the Runner's priced usage separate, even when Codex never starts.
+    if (header.external.provider === 'codex') {
+      observed.runner_usage = observed.usage;
+      observed.usage = null;
+    }
     Object.assign(observed, external?.observed);
     if (external?.result) observed.external = external;
     else observed.external_error = external?.error || `The external agent did not run. ${(observed.refused || []).join(' ')}`.trim();
@@ -183,6 +188,7 @@ export function observeStop(input, store) {
     header, value: null, started, finished: Date.now(), file_hashes: {},
     observed: { modified_files: changesBy(store.calls(input.agent_id), spec.project.root) },
   };
-  store.saveAttempt(header.run, header.attempt, { ...record, observed: { ...record.observed, usage: usage && { ...usage, complete: true } }, stopped: Date.now() });
+  const key = header.external?.provider === 'codex' ? 'runner_usage' : 'usage';
+  store.saveAttempt(header.run, header.attempt, { ...record, observed: { ...record.observed, [key]: usage && { ...usage, complete: true } }, stopped: Date.now() });
   store.dropAgent(input.agent_id);
 }

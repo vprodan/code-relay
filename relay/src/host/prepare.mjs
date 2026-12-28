@@ -111,8 +111,7 @@ export function buildCheckpoint(store, spec) {
   for (const { header, value, observed, file_hashes: hashes } of records) {
     const [, key, n] = /^(.+?)-A?(\d+)$/.exec(header.attempt);
     attempts[key] = Math.max(attempts[key] || 0, Number(n));
-    budget.totals.invocations += 1;
-    budget.record({ role: { editor: 'specialist', analyst: 'specialist', 'scout-web': 'scout' }[header.agent] || header.agent, requested: header.model, usage: observed.usage });
+    budget.restore(header, observed, { editor: 'specialist', analyst: 'specialist', 'scout-web': 'scout' }[header.agent] || header.agent);
     for (const file of observed.modified_files || []) touched.set(file, hashes[file] ?? null);
     findings.push(...(observed.findings || []));
     if (header.agent === 'boss' && value?.decision === 'ready') plans.push(value);

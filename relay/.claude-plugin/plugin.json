@@ -1,7 +1,7 @@
 {
   "name": "relay",
   "displayName": "Relay",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Plans with a strong model, searches with a cheap one, and gives every specialist one task and a fresh context. A deterministic workflow coordinates the work, checks it and limits its cost.",
   "author": {
     "name": "Vadym Prodan"
@@ -26,7 +26,7 @@
     "standard_model": {
       "type": "string",
       "title": "Standard model",
-      "description": "Model for specialists and the reviewer. Empty: sonnet."
+      "description": "Model for specialists and the reviewer. Use codex:<model> for Codex CLI. Its cost is unknown. Defaults to sonnet."
     },
     "premium_model": {
       "type": "string",
@@ -41,7 +41,7 @@
     "max_estimated_cost_usd": {
       "type": "number",
       "title": "Cost limit per run (USD)",
-      "description": "Relay starts no new agent after the estimated cost reaches this amount. Projects cannot raise it. Empty: 10.",
+      "description": "Relay starts no new agent after the estimated cost reaches this amount. Excludes Codex work. Projects cannot raise it. Defaults to 10.",
       "min": 0.01
     },
     "max_agent_invocations": {

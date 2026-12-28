@@ -7,7 +7,7 @@ Relay is a Claude Code plugin that splits a development objective between models
 | Boss | Opus | Plans. It has no tools. |
 | Scout | Haiku | Searches and cites source lines. Read-only. |
 | Specialist | Sonnet | Does one task in a new conversation. It edits only the task's files, or analyses without writing. |
-| Runner | Haiku | Runs only the verification commands that you or the project defined. |
+| Runner | Haiku | Runs approved verification commands and launches external agents. |
 | Reviewer | Sonnet | Checks the change independently. Read-only. |
 | Orchestrator | None | Schedules, validates, counts, retries and reports. |
 
@@ -28,7 +28,7 @@ You need:
 
 ```bash
 claude --plugin-dir /path/to/code-relay/relay
-claude --plugin-dir /path/to/relay-0.1.0.zip
+claude --plugin-dir /path/to/relay-0.2.0.zip
 ```
 
 **Install it.** The folder that contains `relay/` is a local marketplace:
@@ -47,6 +47,12 @@ Then run `/relay:doctor`. It checks the versions, permissions, configuration and
 | Remove | `claude plugin uninstall relay@code-relay` and `claude plugin marketplace remove code-relay` |
 
 Relay writes nothing to your repository except the changes that you ask for. Its own state is in the plugin's data folder. `/relay:doctor` shows the path.
+
+## Optional Codex support
+
+Claude is the default for every tier. To use Codex for standard-tier editing, analysis and review, install Codex CLI on `PATH`, run `codex login` and set Relay's `standard_model` in `/config` to `codex:<model>`. Choose a model your account offers. Run `/relay:doctor` to check the CLI and sign-in. No provider file is needed.
+
+Codex uses its own sandbox and receives task content and code. Relay checks changes after it exits. **The cost limit excludes Codex.** Its Claude Runner still counts towards cost. Agent and time limits apply, and Relay counts reported new tokens before the next agent starts. See [Providers](docs/providers.md) for Scout setup, limits and live test results.
 
 ## Commands
 
@@ -67,9 +73,9 @@ Options go before the text:
 | --- | --- |
 | `--verify "command"` | A command that proves the result. Repeat it for more commands. Without it, Relay looks for the project's own checks. |
 | `--review auto\|always\|never` | When to use the independent reviewer |
-| `--max-cost USD` | Start no new agent after this estimated cost |
+| `--max-cost USD` | Start no new agent after this estimated cost. Excludes Codex work. |
 | `--max-agents N` | Start at most N agents |
-| `--external` | Let Scouts use the web in this run |
+| `--external` | Let Claude Scouts use the web in this run |
 | `--force` | Start although another run seems to work in this project. Use it only when that session has ended. |
 
 ## Examples
@@ -113,7 +119,7 @@ The run works in the background, so you can keep using the session. `/workflows`
 - [Configuration](docs/configuration.md): models, limits, project file and precedence
 - [Security](docs/security.md): capabilities table, permissions and boundaries
 - [Context and memory](docs/context.md): what each agent sees, and what Relay keeps
-- [Other agents](docs/providers.md): how to add a provider, with Codex as an example
+- [Providers](docs/providers.md) covers Codex and custom providers
 - [Communication policy](docs/communication.md): plain language and how to evaluate it
 - [Testing and benchmark](docs/testing.md): offline tests, live checks and measured costs
 - [Troubleshooting and known limits](docs/troubleshooting.md)

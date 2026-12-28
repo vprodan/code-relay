@@ -27,7 +27,10 @@ const $schemas_task = {"type":"object","additionalProperties":false,"required":[
 // src/core/budget.mjs
 const $budget = (() => {
 // Counts agent calls, tokens and estimated cost, and refuses work beyond the limits.
-// Numbers come from the host's transcript measurements. A missing number stays unknown.
+// Numbers come from the host's measurements. A missing number stays unknown.
+
+// Each Codex task needs a Claude Runner too. Reserve both before either starts.
+const invocations = (provider) => provider === 'codex' ? 2 : 1;
 
 function createBudget(config, seed = null) {
   const totals = {
@@ -47,16 +50,26 @@ function createBudget(config, seed = null) {
     byModel,
     newTokens,
     /** Returns the reason a new agent may not start, or null after counting it. */
-    reserve() {
+    reserve(provider) {
       const { max_agent_invocations: calls } = config.execution;
       const { max_total_tokens: tokens, max_estimated_cost_usd: cost } = config.budgets;
       if (totals.invocations >= calls) return `The run used all ${calls} agent invocations (execution.max_agent_invocations).`;
+      if (totals.invocations + invocations(provider) > calls) return 'Codex and its Claude Runner need two agent invocations. Only one remains.';
       if (newTokens() >= tokens) return `The run used ${newTokens()} new tokens. The limit is ${tokens} (budgets.max_total_tokens).`;
       if (totals.cost_usd >= cost) return `The estimated cost reached $${totals.cost_usd.toFixed(2)}. The limit is $${cost.toFixed(2)} (budgets.max_estimated_cost_usd).`;
-      totals.invocations += 1;
+      totals.invocations += invocations(provider);
       return null;
     },
-    record({ role, requested, usage }) {
+    restore(header, observed, role) {
+      const provider = header.external && header.external.provider;
+      totals.invocations += invocations(provider);
+      this.record({ role, requested: header.model, provider, usage: observed.usage, runnerUsage: observed.runner_usage });
+    },
+    record({ role, requested, provider, usage, runnerUsage }) {
+      if (provider === 'codex') {
+        this.record({ role: 'runner', requested: config.models[config.agents.runner.tier], usage: runnerUsage });
+        requested = `codex:${requested}`;
+      }
       const model = (usage && usage.model) || requested;
       const entry = byModel[`${role} ${model}`] ??= {
         role, model, requested, invocations: 0, input: 0, output: 0, cache_write: 0, cache_read: 0, cost_usd: 0, unmeasured: 0, unpriced: 0,
@@ -813,8 +826,11 @@ function usageLines(budget) {
     return `${m.role} on ${m.model}${swapped}: ${count(m.invocations, 'invocation')}, ${tokens}, ${cost}`;
   });
   const { totals } = budget;
-  const known = totals.unmeasured + totals.unpriced === 0;
-  lines.push(`Total: ${count(totals.invocations, 'invocation')}, ${number(budget.newTokens())} new tokens, about $${totals.cost_usd.toFixed(4)}${known ? '' : ', plus unmeasured calls'}`);
+  const partial = totals.unmeasured + totals.unpriced > 0;
+  lines.push(`Total: ${count(totals.invocations, 'invocation')}, ${number(budget.newTokens())} new tokens, about $${totals.cost_usd.toFixed(4)}${partial ? ' for priced work' : ''}`);
+  if (Object.values(budget.byModel).some((m) => m.requested.startsWith('codex:'))) {
+    lines.push('The cost limit does not count Codex work. Agent and time limits apply. Relay counts reported new tokens before the next agent starts.');
+  }
   if (totals.cache_hits) lines.push(`Reused ${count(totals.cache_hits, 'cached finding')} instead of searching again`);
   return lines;
 }
@@ -1062,10 +1078,13 @@ async function orchestrate(spec, host) {
       return { problem: failure('INVALID_CONTEXT', 'The same request already failed and there is no new information.', { run_level: true }) };
     }
     seenRequests.add(request);
-    const refusal = budget.reserve();
+    const r = { ...route(operation, config, tier), ...(model ? parseModel(model) : {}) };
+    const refusal = budget.reserve(r.provider);
     if (refusal) throw new Stop('BLOCKED', 'RESOURCE_LIMIT', refusal);
 
-    const r = { ...route(operation, config, tier), ...(model ? parseModel(model) : {}) };
+    const record = (observed) => budget.record({
+      role: r.role, requested: r.model, provider: r.provider, usage: observed && observed.usage, runnerUsage: observed && observed.runner_usage,
+    });
     const attempt = nextAttempt(key);
     const limits = config.limits[r.role];
     const provider = providerFor(r.provider);
@@ -1080,23 +1099,24 @@ async function orchestrate(spec, host) {
     try {
       const outcome = await withDeadline(host.agent(call.prompt, call.options), limits.timeout_seconds);
       if (outcome.expired) {
-        budget.record({ role: r.role, requested: r.model, usage: null });
+        record(null);
         return { problem: failure('TIMEOUT', `The agent did not finish within ${limits.timeout_seconds} seconds.`, { late: true }) };
       }
       raw = outcome.value;
     } catch (error) {
-      budget.record({ role: r.role, requested: r.model, usage: null });
+      record(null);
       return { problem: classifyError(error) };
     }
     const observed = (raw && raw.observed) || null;
     if (raw && (!observed || observed.nonce !== spec.nonce)) {
       throw new Stop('FAILED', 'PLATFORM_LIMITATION', 'The Relay hooks did not check an agent result, so Relay stopped. Run /relay:doctor.');
     }
-    budget.record({ role: r.role, requested: r.model, usage: observed && observed.usage });
-    if (observed && observed.outside) {
+    record(observed);
+    if (observed && (observed.outside || observed.interrupted)) {
       // A new attempt would see these files as existing work, so only the user can resolve this.
-      throw new Stop('FAILED', 'PERMISSION_DENIED', `${observed.external_error} Relay stopped and kept the files.`, {
-        next: [`Check ${observed.outside.join(', ')}. Undo the changes that you do not want, and then use /relay:resume.`],
+      const paths = observed.outside || observed.modified_files;
+      throw new Stop('FAILED', observed.outside ? 'PERMISSION_DENIED' : 'UNKNOWN_FAILURE', `${observed.external_error} Relay stopped and kept the files.`, {
+        next: [`Check ${paths.join(', ')}. Undo the changes that you do not want, and then use /relay:resume.`],
       });
     }
     const value = provider.fromResult(raw);
